@@ -1,0 +1,531 @@
+{
+  "info": {
+    "_postman_id": "c3887af0-5aca-4e83-a540-1e4f18150055",
+    "name": "AP5 — Keycloak 19 et microservices protégés",
+    "description": "Parcours de test local : password, lecture des JWT, refresh token, client credentials, autorisations USER/ADMIN et commande via les deux microservices.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "realm",
+      "value": "glsid"
+    },
+    {
+      "key": "angular_client_id",
+      "value": "ecom-angular-client"
+    },
+    {
+      "key": "service_client_id",
+      "value": "ecom-service-client"
+    },
+    {
+      "key": "inventory_url",
+      "value": "http://localhost:8087"
+    },
+    {
+      "key": "orders_url",
+      "value": "http://localhost:8088"
+    }
+  ],
+  "item": [
+    {
+      "name": "1 — Obtenir les jetons par mot de passe (USER)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "var data = pm.response.json();",
+              "pm.environment.set('access_token', data.access_token);",
+              "pm.environment.set('refresh_token', data.refresh_token);",
+              "var refreshParts = data.refresh_token.split('.');",
+              "var refreshBody = refreshParts[1].replace(/-/g,'+').replace(/_/g,'/');",
+              "while (refreshBody.length % 4) refreshBody += '=';",
+              "var refreshPayload = JSON.parse(CryptoJS.enc.Base64.parse(refreshBody).toString(CryptoJS.enc.Utf8));",
+              "pm.environment.set('refresh_claims', JSON.stringify(refreshPayload, null, 2));",
+              "pm.environment.set('expires_in', data.expires_in);",
+              "var accessParts = data.access_token.split('.');",
+              "var accessBody = accessParts[1].replace(/-/g,'+').replace(/_/g,'/');",
+              "while (accessBody.length % 4) accessBody += '=';",
+              "var payload = JSON.parse(CryptoJS.enc.Base64.parse(accessBody).toString(CryptoJS.enc.Utf8));",
+              "pm.environment.set('access_claims', JSON.stringify(payload, null, 2));",
+              "pm.test('Refresh token expires after access token', () => pm.expect(refreshPayload.exp).to.be.above(payload.exp));",
+              "pm.test('Access token contient USER', () => pm.expect(payload.realm_access.roles).to.include('USER'));",
+              "pm.test('Expiration est fournie', () => pm.expect(data.expires_in).to.be.a('number'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            },
+            {
+              "key": "client_id",
+              "value": "{{angular_client_id}}"
+            },
+            {
+              "key": "username",
+              "value": "{{username}}"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/realms/{{realm}}/protocol/openid-connect/token",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "realms",
+            "{{realm}}",
+            "protocol",
+            "openid-connect",
+            "token"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "2 — Renouveler par Refresh Token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "var data = pm.response.json();",
+              "pm.environment.set('access_token', data.access_token);",
+              "pm.environment.set('refresh_token', data.refresh_token);",
+              "var refreshParts = data.refresh_token.split('.');",
+              "var refreshBody = refreshParts[1].replace(/-/g,'+').replace(/_/g,'/');",
+              "while (refreshBody.length % 4) refreshBody += '=';",
+              "var refreshPayload = JSON.parse(CryptoJS.enc.Base64.parse(refreshBody).toString(CryptoJS.enc.Utf8));",
+              "pm.environment.set('refresh_claims', JSON.stringify(refreshPayload, null, 2));",
+              "var accessParts = data.access_token.split('.');",
+              "var accessBody = accessParts[1].replace(/-/g,'+').replace(/_/g,'/');",
+              "while (accessBody.length % 4) accessBody += '=';",
+              "var payload = JSON.parse(CryptoJS.enc.Base64.parse(accessBody).toString(CryptoJS.enc.Utf8));",
+              "pm.environment.set('access_claims', JSON.stringify(payload, null, 2));",
+              "pm.test('Refresh token expires after access token', () => pm.expect(refreshPayload.exp).to.be.above(payload.exp));",
+              "pm.test('Le nouveau jeton reste celui de user1', () => pm.expect(payload.preferred_username).to.eql(pm.environment.get('username')));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "refresh_token"
+            },
+            {
+              "key": "client_id",
+              "value": "{{angular_client_id}}"
+            },
+            {
+              "key": "refresh_token",
+              "value": "{{refresh_token}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/realms/{{realm}}/protocol/openid-connect/token",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "realms",
+            "{{realm}}",
+            "protocol",
+            "openid-connect",
+            "token"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "3 — Authentification du client de service (client credentials)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "var data = pm.response.json();",
+              "pm.environment.set('client_access_token', data.access_token);",
+              "var accessParts = data.access_token.split('.');",
+              "var accessBody = accessParts[1].replace(/-/g,'+').replace(/_/g,'/');",
+              "while (accessBody.length % 4) accessBody += '=';",
+              "var payload = JSON.parse(CryptoJS.enc.Base64.parse(accessBody).toString(CryptoJS.enc.Utf8));",
+              "pm.environment.set('client_access_claims', JSON.stringify(payload, null, 2));",
+              "pm.test('Le sujet correspond au client', () => pm.expect(payload.azp).to.eql(pm.environment.get('service_client_id')));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{service_client_id}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{service_client_secret}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "client_credentials"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/realms/{{realm}}/protocol/openid-connect/token",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "realms",
+            "{{realm}}",
+            "protocol",
+            "openid-connect",
+            "token"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "4 — Lire les produits avec un jeton USER",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('USER authentifié: HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Au moins un produit de démonstration', () => pm.expect(pm.response.json().length).to.be.above(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{inventory_url}}/api/products",
+          "host": [
+            "{{inventory_url}}"
+          ],
+          "path": [
+            "api",
+            "products"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "5 — Refuser l’écriture au rôle USER",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('USER n’a pas le droit de créer un produit: HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"P99\",\n  \"name\": \"Produit de test\",\n  \"price\": 99.0,\n  \"quantity\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{inventory_url}}/api/products",
+          "host": [
+            "{{inventory_url}}"
+          ],
+          "path": [
+            "api",
+            "products"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "6 — Obtenir un jeton ADMIN par mot de passe",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "var data = pm.response.json();",
+              "pm.environment.set('admin_access_token', data.access_token);",
+              "var accessParts = data.access_token.split('.');",
+              "var accessBody = accessParts[1].replace(/-/g,'+').replace(/_/g,'/');",
+              "while (accessBody.length % 4) accessBody += '=';",
+              "var payload = JSON.parse(CryptoJS.enc.Base64.parse(accessBody).toString(CryptoJS.enc.Utf8));",
+              "pm.test('ADMIN est présent dans le realm', () => pm.expect(payload.realm_access.roles).to.include('ADMIN'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            },
+            {
+              "key": "client_id",
+              "value": "{{angular_client_id}}"
+            },
+            {
+              "key": "username",
+              "value": "{{admin_username}}"
+            },
+            {
+              "key": "password",
+              "value": "{{admin_password}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/realms/{{realm}}/protocol/openid-connect/token",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "realms",
+            "{{realm}}",
+            "protocol",
+            "openid-connect",
+            "token"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "7 — Autoriser l’écriture au rôle ADMIN",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('ADMIN peut créer un produit: HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{admin_access_token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"P99\",\n  \"name\": \"Produit de test administrateur\",\n  \"price\": 99.0,\n  \"quantity\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{inventory_url}}/api/products",
+          "host": [
+            "{{inventory_url}}"
+          ],
+          "path": [
+            "api",
+            "products"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "8 — Créer une commande (USER → Order → Inventory)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Commande créée: HTTP 201', () => pm.response.to.have.status(201));",
+              "var data = pm.response.json();",
+              "pm.environment.set('order_id', data.id);",
+              "pm.test('Le service a hydraté le nom du produit depuis Inventory', () => pm.expect(data.productItems[0].productName).to.be.a('string').and.not.empty);",
+              "pm.test('Le total est calculé', () => pm.expect(data.totalOrder).to.be.above(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"items\": [{ \"productId\": \"{{product_id}}\", \"quantity\": 2 }]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{orders_url}}/api/orders",
+          "host": [
+            "{{orders_url}}"
+          ],
+          "path": [
+            "api",
+            "orders"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "9 — Consulter le détail de la commande",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Détail de commande accessible: HTTP 200', () => pm.response.to.have.status(200));",
+              "var data = pm.response.json();",
+              "pm.test('La réponse contient les articles et le total', () => { pm.expect(data.productItems.length).to.be.above(0); pm.expect(data.totalOrder).to.be.above(0); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{orders_url}}/api/orders/{{order_id}}",
+          "host": [
+            "{{orders_url}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{order_id}}"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}

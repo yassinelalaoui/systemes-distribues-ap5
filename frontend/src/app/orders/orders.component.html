@@ -1,0 +1,27 @@
+<div class="mb-4"><div class="text-uppercase text-primary small fw-semibold">Order Service · Feign · JWT relay</div><h1 class="h3 mb-0">Commandes</h1></div>
+<div class="alert alert-danger" *ngIf="error">{{ error }}</div><div class="alert alert-success" *ngIf="success">{{ success }}</div>
+<div class="row g-4">
+  <section class="col-lg-5"><div class="card"><div class="card-body">
+    <h2 class="h5 mb-3"><i class="bi bi-cart-plus me-2 text-primary"></i>Créer une commande</h2>
+    <label for="product" class="form-label">Produit</label>
+    <select id="product" class="form-select mb-3" [(ngModel)]="productId"><option *ngFor="let p of products" [value]="p.id">{{ p.name }} — {{ p.price | number:'1.2-2' }} MAD</option></select>
+    <label for="quantity" class="form-label">Quantité</label><input id="quantity" class="form-control mb-3" type="number" min="1" [(ngModel)]="quantity">
+    <button class="btn btn-primary" (click)="createOrder()" [disabled]="busy || !productId"><i class="bi bi-check2-circle me-1"></i>{{ busy ? 'Enregistrement…' : 'Créer la commande' }}</button>
+    <p class="text-secondary small mt-3 mb-0">Le service Order récupère le prix du produit auprès d’Inventory avec le JWT reçu.</p>
+  </div></div></section>
+  <section class="col-lg-7"><div class="card"><div class="card-body">
+    <h2 class="h5 mb-3"><i class="bi bi-list-check me-2 text-primary"></i>Historique</h2>
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>Identifiant</th><th>Date</th><th>État</th></tr></thead>
+      <tbody><tr *ngFor="let order of orders" (click)="showOrder(order)" role="button"><td class="text-truncate" style="max-width:180px">{{ order.id }}</td><td>{{ order.date | date:'short' }}</td><td><span class="badge text-bg-info">{{ order.status }}</span></td></tr>
+      <tr *ngIf="orders.length === 0"><td colspan="3" class="text-secondary text-center py-3">Aucune commande enregistrée.</td></tr></tbody>
+    </table></div>
+  </div></div></section>
+  <section class="col-12" *ngIf="selectedOrder"><div class="card"><div class="card-body">
+    <div class="d-flex justify-content-between"><h2 class="h5">Détail de la commande</h2><span class="badge text-bg-primary">{{ selectedOrder.status }}</span></div>
+    <p class="text-secondary">{{ selectedOrder.date | date:'medium' }} · {{ selectedOrder.id }}</p>
+    <div class="table-responsive"><table class="table"><thead><tr><th>Produit</th><th>Prix unitaire</th><th>Quantité</th><th>Sous-total</th></tr></thead>
+      <tbody><tr *ngFor="let item of selectedOrder.productItems"><td>{{ item.productName }}</td><td>{{ item.itemPrice | number:'1.2-2' }} MAD</td><td>{{ item.quantity }}</td><td>{{ item.subTotal | number:'1.2-2' }} MAD</td></tr></tbody>
+      <tfoot><tr class="fw-bold"><td colspan="3" class="text-end">Total</td><td>{{ selectedOrder.totalOrder | number:'1.2-2' }} MAD</td></tr></tfoot>
+    </table></div>
+  </div></div></section>
+</div>

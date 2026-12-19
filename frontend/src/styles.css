@@ -1,0 +1,6 @@
+body { background: #f5f7fb; color: #172033; }
+.navbar-brand { letter-spacing: .02em; }
+.page-shell { min-height: calc(100vh - 62px); }
+.card { border: 0; box-shadow: 0 8px 24px rgb(18 38 63 / 7%); }
+.table thead th { white-space: nowrap; }
+.token-status { font-size: .875rem; }
