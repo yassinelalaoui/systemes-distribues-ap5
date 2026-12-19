@@ -1,0 +1,24 @@
+.maven-cache/
+target/
+frontend/node_modules/
+frontend/.npm-cache/
+frontend/.angular/
+frontend/dist/
+keycloak-distribution/keycloak-19.0.3/
+keycloak-distribution/data/
+postman/postman-environment.local.json
+*.log
+
+# Local builds and credentials
+target/
+.maven-cache/
+node_modules/
+.npm-cache/
+.angular/
+dist/
+.idea/
+*.log
+.env
+*.local.json
+evidence/
+*.tgz
